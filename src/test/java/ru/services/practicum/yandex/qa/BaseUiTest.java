@@ -11,27 +11,29 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import ru.services.practicum.yandex.qa.pages.MainPage;
 
+import static io.qameta.allure.Allure.step;
+
 public abstract class BaseUiTest {
 
-    protected static final String BASE_URL = "https://qa-scooter.praktikum-services.ru/";
+    private static final String BASE_URL = "https://qa-scooter.praktikum-services.ru/";
 
-    protected Playwright playwright;
-    protected Browser browser;
-    protected BrowserContext context;
-    protected Page page;
+    private Playwright playwright;
+    private Browser browser;
+    private BrowserContext context;
+    private Page page;
     protected MainPage mainPage;
 
     @BeforeEach
     void setUp() {
         playwright = Playwright.create();
         browser = playwright.firefox().launch(
-                new BrowserType.LaunchOptions().setHeadless(false));
+                new BrowserType.LaunchOptions().setHeadless(true));
         context = browser.newContext();
         page = context.newPage();
 
-        Allure.step("Открыть главную страницу", () -> page.navigate(BASE_URL));
+        step("Открыть главную страницу", () -> page.navigate(BASE_URL));
 
-        Allure.step("Принять cookies", () ->
+        step("Принять cookies", () ->
                 page.getByRole(AriaRole.BUTTON,
                         new Page.GetByRoleOptions().setName("да все привыкли")).click());
 
