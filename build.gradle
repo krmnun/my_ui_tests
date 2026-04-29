@@ -1,0 +1,72 @@
+plugins {
+    id 'java'
+}
+
+group 'ru.services.practicum.yandex.qa'
+version '1.0-SNAPSHOT'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+repositories {
+    mavenCentral()
+}
+
+def allureVersion = '2.25.0'
+
+dependencies {
+    implementation 'com.microsoft.playwright:playwright:1.49.0'
+    implementation 'com.github.javafaker:javafaker:1.0.2'
+    implementation "io.qameta.allure:allure-java-commons:${allureVersion}"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testImplementation "io.qameta.allure:allure-junit5:${allureVersion}"
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+    systemProperty 'allure.results.directory', layout.buildDirectory.dir('allure-results').get().asFile.absolutePath
+}
+
+def allureBinariesDir = layout.buildDirectory.dir('allure-toolkit').get().asFile
+
+tasks.register('downloadAllure') {
+    description = 'Downloads Allure commandline tool'
+    group = 'allure'
+    def zipFile = file("${allureBinariesDir}/allure-${allureVersion}.zip")
+    outputs.file(zipFile)
+    doLast {
+        if (!zipFile.exists()) {
+            allureBinariesDir.mkdirs()
+            ant.get(src: "https://github.com/allure-framework/allure2/releases/download/${allureVersion}/allure-${allureVersion}.zip",
+                    dest: zipFile.absolutePath)
+        }
+    }
+}
+
+tasks.register('allureReport', Exec) {
+    description = 'Generates Allure HTML report'
+    group = 'allure'
+    dependsOn 'test', 'downloadAllure'
+    def resultsDir = layout.buildDirectory.dir('allure-results').get().asFile
+    def reportDir = layout.buildDirectory.dir('allure-report').get().asFile
+    executable 'bash'
+    args '-c', """
+        unzip -o ${allureBinariesDir}/allure-${allureVersion}.zip -d ${allureBinariesDir} > /dev/null 2>&1
+        ${allureBinariesDir}/allure-${allureVersion}/bin/allure generate ${resultsDir} -o ${reportDir} --clean
+    """
+}
+
+tasks.register('allureServe', Exec) {
+    description = 'Starts Allure server and opens report in browser'
+    group = 'allure'
+    dependsOn 'test', 'downloadAllure'
+    def resultsDir = layout.buildDirectory.dir('allure-results').get().asFile
+    executable 'bash'
+    args '-c', """
+        unzip -o ${allureBinariesDir}/allure-${allureVersion}.zip -d ${allureBinariesDir} > /dev/null 2>&1
+        ${allureBinariesDir}/allure-${allureVersion}/bin/allure serve ${resultsDir}
+    """
+}
